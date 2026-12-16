@@ -45,9 +45,16 @@ jobs:
             echo '```text'
             tail -n 80 gradle-build.log
             echo '```'
-            while IFS= read -r line; do
-              [ -n "$line" ] && echo "::error title=Gradle diagnostic::${line:0:400}"
-            done < <(tail -n 24 gradle-build.log)
+            diagnostics=$(grep -iE -A 24 -B 3 'What went wrong|AAR metadata|checkDebugAarMetadata FAILED|minimum compile|minCompileSdk|requires.*compile' gradle-build.log | tail -n 36)
+            if [ -n "$diagnostics" ]; then
+              while IFS= read -r line; do
+                [ -n "$line" ] && echo "::error title=Gradle diagnostic::${line:0:400}"
+              done <<< "$diagnostics"
+            else
+              while IFS= read -r line; do
+                [ -n "$line" ] && echo "::error title=Gradle diagnostic::${line:0:400}"
+              done < <(tail -n 24 gradle-build.log)
+            fi
             exit "$result"
           fi
 
