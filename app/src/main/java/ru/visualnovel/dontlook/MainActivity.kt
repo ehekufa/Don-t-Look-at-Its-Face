@@ -10,6 +10,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -83,6 +86,14 @@ private val red = Color(0xFFBB6C62)
     var history by remember { mutableStateOf(listOf<String>()) }
     val current = scene(game)
     val ending = game.scene in setOf("ritual", "escape", "ilya_hurt", "shadow", "cat", "secret") || game.health <= 0
+    val backgroundRes = when (game.scene) {
+        "start", "hall" -> R.drawable.scene_bedroom
+        "kitchen" -> R.drawable.scene_kitchen
+        "living" -> R.drawable.scene_livingroom
+        "mirror" -> R.drawable.scene_hallway
+        "basement", "basement_encounter" -> R.drawable.scene_basement
+        else -> R.drawable.scene_yard
+    }
     val canvas = Color(0xFFFFFFFF)
     val dialogue = Color(0xFF555555)
     val nameplate = Color(0xFF777777)
@@ -91,6 +102,8 @@ private val red = Color(0xFFBB6C62)
             val wide = maxWidth > 700.dp
             // Recreates the supplied reference: an empty white stage and a compact dialogue box anchored at the bottom.
             Box(Modifier.fillMaxSize().background(canvas)) {
+                Image(painter = painterResource(backgroundRes), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x08000000), Color.Transparent, Color(0x22000000)))))
                 Text(current.chapter, Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 16.dp), color = Color(0xFF999999), fontSize = 10.sp, letterSpacing = 1.5.sp)
                 TextButton(onClick = { showMenu = true }, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
                     Text("•••", color = Color(0xFF777777), fontSize = 18.sp)
