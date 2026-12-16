@@ -41,9 +41,9 @@ jobs:
               tail -n 160 gradle-build.log
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            detail=$(sed -n '/AAR metadata errors:/,/^$/p' gradle-build.log | tr '\n' ' ' | cut -c1-1800)
+            detail=$(grep -iE 'requires|compile against|minimum compile|minCompileSdk|compileSdk|AAR metadata|issues? were found|Execution failed for task' gradle-build.log | tail -n 14 | tr '\n' ' ' | cut -c1-1800)
             if [ -z "$detail" ]; then
-              detail=$(grep -E '^(e: |\* What went wrong:|Execution failed for task|FAILURE: Build failed)' gradle-build.log | tail -n 1 | tr '\n' ' ' | cut -c1-1800)
+              detail=$(tail -n 12 gradle-build.log | tr '\n' ' ' | cut -c1-1800)
             fi
             echo "::error title=Gradle build failed::${detail:-See the uploaded gradle-build-log artifact}"
             exit "$result"
