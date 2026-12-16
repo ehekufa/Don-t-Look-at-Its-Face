@@ -4,23 +4,18 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -88,98 +83,100 @@ private val red = Color(0xFFBB6C62)
     var history by remember { mutableStateOf(listOf<String>()) }
     val current = scene(game)
     val ending = game.scene in setOf("ritual", "escape", "ilya_hurt", "shadow", "cat", "secret") || game.health <= 0
-    MaterialTheme(colorScheme = darkColorScheme(primary = red, background = Color(0xFF111112), surface = Color(0xFF1B1A1B))) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF111112))) {
+    val canvas = Color(0xFFFFFFFF)
+    val dialogue = Color(0xFF555555)
+    val nameplate = Color(0xFF777777)
+    MaterialTheme(colorScheme = lightColorScheme(primary = nameplate, background = canvas, surface = dialogue)) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(canvas)) {
             val wide = maxWidth > 700.dp
-            Column(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxWidth().height(maxHeight * if (wide) 0.46f else 0.35f).background(Brush.verticalGradient(listOf(Color(0xFF333236), Color(0xFF1B1A1D), Color(0xFF111112))))) {
-                    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0x224B4544), Color.Transparent), radius = 650f)))
-                    Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = if (wide) 40.dp else 18.dp, vertical = 15.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("НЕ СМОТРИТЕ ЕМУ В ЛИЦО", color = ink.copy(alpha = .8f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                        TextButton(onClick = { showMenu = true }) { Icon(Icons.Rounded.Menu, null, tint = ink); Spacer(Modifier.width(5.dp)); Text("Меню", color = ink) }
-                    }
-                    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(if (game.scene == "start" || game.scene == "hall") "🐈" else if (current.mood >= 2) "⋰" else "", fontSize = if (current.mood >= 2) 92.sp else 56.sp, color = Color(0x44FFFFFF))
-                        Spacer(Modifier.height(8.dp)); Text(if (ending) "ИСТОРИЯ · ФИНАЛ" else "ДОМ КРИСТИНЫ · НОЧЬ", color = muted.copy(alpha = .8f), fontSize = 10.sp, letterSpacing = 3.sp)
-                    }
-                    Text("●  ●  ●  ●", Modifier.align(Alignment.BottomCenter).padding(bottom = 13.dp), color = red.copy(alpha = .8f), fontSize = 9.sp, letterSpacing = 4.sp)
+            // Recreates the supplied reference: an empty white stage and a compact dialogue box anchored at the bottom.
+            Box(Modifier.fillMaxSize().background(canvas)) {
+                Text(current.chapter, Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 16.dp), color = Color(0xFF999999), fontSize = 10.sp, letterSpacing = 1.5.sp)
+                TextButton(onClick = { showMenu = true }, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
+                    Text("•••", color = Color(0xFF777777), fontSize = 18.sp)
                 }
-                Column(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF171718)).verticalScroll(rememberScrollState()).padding(horizontal = if (wide) 32.dp else 18.dp).padding(top = 13.dp, bottom = 12.dp).widthIn(max = 820.dp).align(Alignment.CenterHorizontally)) {
-                    if (!ending) StatusBar(game)
-                    Spacer(Modifier.height(12.dp))
-                    Text(current.chapter, color = red, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                    Spacer(Modifier.height(4.dp)); Text(current.title, color = ink, fontSize = if (wide) 23.sp else 20.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(11.dp))
-                    Surface(color = Color(0xFF292829), shape = RoundedCornerShape(topStart = 4.dp, topEnd = 12.dp, bottomEnd = 12.dp, bottomStart = 12.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 13.dp)) {
-                            Text(current.speaker, color = if (current.speaker.contains("ИЛЬЯ")) Color(0xFF8EA2B0) else red, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                            Spacer(Modifier.height(7.dp)); Text(current.text, color = ink.copy(alpha = .94f), fontSize = if (wide) 15.sp else 13.sp, lineHeight = 21.sp)
-                        }
-                    }
-                    Spacer(Modifier.height(11.dp))
-                    current.choices.forEachIndexed { i, choice ->
-                        Surface(onClick = {
-                            if (choice.result == "restart") { game = GameState(); history = emptyList() }
-                            else {
-                                history = history + "${current.speaker}: ${current.text}"
-                                val next = when (game.scene) {
-                                    "start" -> if (i == 0) game.copy(scene = "kitchen", calledIlya = true) else game.copy(scene = "hall", health = game.health - 1)
-                                    "hall" -> game.copy(scene = "kitchen")
-                                    "kitchen" -> when (i) {
-                                        0 -> game.copy(scene = "living", knife = true)
-                                        1 -> game.copy(scene = "living", knife = true, health = game.health - 1, light = (game.light - 1).coerceAtLeast(0))
-                                        else -> game.copy(scene = "living", knife = true, trust = (game.trust - 1).coerceAtLeast(0))
-                                    }
-                                    "living" -> when (i) {
-                                        0 -> game.copy(scene = "mirror", light = (game.light - 1).coerceAtLeast(0))
-                                        1 -> game.copy(scene = "mirror", health = game.health - 1)
-                                        else -> game.copy(scene = "mirror", time = (game.time - 1).coerceAtLeast(0))
-                                    }
-                                    "mirror" -> when (i) {
-                                        0, 1 -> game.copy(scene = "basement", time = (game.time - 1).coerceAtLeast(0))
-                                        else -> game.copy(scene = "basement", health = game.health - 1)
-                                    }
-                                    "basement" -> if (i == 0) game.copy(scene = "basement_encounter") else game.copy(scene = "yard")
-                                    "basement_encounter" -> when (i) {
-                                        0 -> game.copy(scene = "yard", catInYard = false)
-                                        1 -> game.copy(scene = "yard", light = 0, catInYard = false)
-                                        else -> game.copy(scene = "yard", knife = false, catInYard = false)
-                                    }
-                                    "yard" -> game.copy(scene = choice.result)
-                                    else -> game.copy(scene = choice.result)
+                Column(
+                    Modifier.align(Alignment.BottomCenter)
+                        .fillMaxWidth(if (wide) 0.52f else 0.94f)
+                        .widthIn(max = 560.dp)
+                        .padding(bottom = if (wide) 18.dp else 12.dp)
+                ) {
+                    Box {
+                        Surface(color = dialogue, shape = RoundedCornerShape(6.dp), modifier = Modifier.fillMaxWidth().padding(top = 18.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(start = 10.dp, end = 12.dp, top = 16.dp, bottom = 12.dp)) {
+                                Text(current.title.uppercase(), color = Color.White.copy(alpha = .62f), fontSize = 10.sp, letterSpacing = 1.sp)
+                                Spacer(Modifier.height(5.dp))
+                                Text(current.text, color = Color.White, fontSize = if (wide) 14.sp else 13.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic)
+                                if (showHistory && history.isNotEmpty()) {
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(history.takeLast(3).joinToString("\n\n"), color = Color.White.copy(alpha = .72f), fontSize = 11.sp, lineHeight = 16.sp)
                                 }
-                                game = if (next.scene == "yard" && next.batteries) next.copy(light = (next.light + 2).coerceAtMost(5)) else next
-                            }
-                        }, color = if (i == 0) Color(0xFF302C2D) else Color(0xFF222122), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 7.dp).border(1.dp, if (i == 0) Color(0x44BB6C62) else Color(0x22FFFFFF), RoundedCornerShape(8.dp))) {
-                            Row(Modifier.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(if (i == 0) "✦" else "›", color = red, fontSize = 16.sp, modifier = Modifier.width(24.dp))
-                                Text(choice.label, Modifier.weight(1f), color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                Text("›", color = muted, fontSize = 18.sp)
+                                if (current.choices.size > 1 || !ending) {
+                                    Spacer(Modifier.height(9.dp))
+                                    current.choices.forEachIndexed { i, choice ->
+                                        Surface(
+                                            onClick = {
+                                                if (choice.result == "restart") { game = GameState(); history = emptyList() }
+                                                else {
+                                                    history = history + "${current.speaker}: ${current.text}"
+                                                    val next = when (game.scene) {
+                                                        "start" -> if (i == 0) game.copy(scene = "kitchen", calledIlya = true) else game.copy(scene = "hall", health = game.health - 1)
+                                                        "hall" -> game.copy(scene = "kitchen")
+                                                        "kitchen" -> when (i) {
+                                                            0 -> game.copy(scene = "living", knife = true)
+                                                            1 -> game.copy(scene = "living", knife = true, health = game.health - 1, light = (game.light - 1).coerceAtLeast(0))
+                                                            else -> game.copy(scene = "living", knife = true, trust = (game.trust - 1).coerceAtLeast(0))
+                                                        }
+                                                        "living" -> when (i) {
+                                                            0 -> game.copy(scene = "mirror", light = (game.light - 1).coerceAtLeast(0))
+                                                            1 -> game.copy(scene = "mirror", health = game.health - 1)
+                                                            else -> game.copy(scene = "mirror", time = (game.time - 1).coerceAtLeast(0))
+                                                        }
+                                                        "mirror" -> when (i) {
+                                                            0, 1 -> game.copy(scene = "basement", time = (game.time - 1).coerceAtLeast(0))
+                                                            else -> game.copy(scene = "basement", health = game.health - 1)
+                                                        }
+                                                        "basement" -> if (i == 0) game.copy(scene = "basement_encounter") else game.copy(scene = "yard")
+                                                        "basement_encounter" -> when (i) {
+                                                            0 -> game.copy(scene = "yard", catInYard = false)
+                                                            1 -> game.copy(scene = "yard", light = 0, catInYard = false)
+                                                            else -> game.copy(scene = "yard", knife = false, catInYard = false)
+                                                        }
+                                                        "yard" -> game.copy(scene = choice.result)
+                                                        else -> game.copy(scene = choice.result)
+                                                    }
+                                                    game = next
+                                                }
+                                            },
+                                            color = if (i == 0) Color(0xFF696969) else Color(0xFF606060),
+                                            shape = RoundedCornerShape(4.dp),
+                                            modifier = Modifier.fillMaxWidth().padding(bottom = 5.dp)
+                                        ) {
+                                            Text(choice.label, Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                        }
+                                    }
+                                }
                             }
                         }
+                        Surface(color = nameplate, shape = RoundedCornerShape(6.dp), modifier = Modifier.padding(start = 16.dp)) {
+                            Text(current.speaker, Modifier.padding(horizontal = 15.dp, vertical = 8.dp), color = Color.White, fontSize = 13.sp, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Bold, letterSpacing = .5.sp)
+                        }
                     }
-                    Spacer(Modifier.height(6.dp))
-                    TextButton(onClick = { showHistory = !showHistory }, contentPadding = PaddingValues(0.dp)) { Text(if (showHistory) "Скрыть историю" else "История диалогов", color = muted, fontSize = 11.sp) }
-                    if (showHistory) Text(history.takeLast(5).joinToString("\n\n"), color = muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    if (!ending) {
+                        Row(Modifier.fillMaxWidth().padding(top = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("♥ ${game.health}   ◉ ${game.light}   ${if (game.knife) "✦" else "—"}   🐈 ${game.trust}   ◷ ${game.time}", color = Color(0xFF888888), fontSize = 10.sp)
+                            TextButton(onClick = { showHistory = !showHistory }, contentPadding = PaddingValues(0.dp)) { Text(if (showHistory) "Скрыть историю" else "История", color = Color(0xFF777777), fontSize = 10.sp) }
+                        }
+                    }
                 }
             }
-            if (showMenu) AlertDialog(onDismissRequest = { showMenu = false }, containerColor = Color(0xFF252426), title = { Text("Пауза", color = ink) }, text = { Column {
-                Text("Не смотри ему в лицо.", color = muted, fontStyle = FontStyle.Italic)
-                Spacer(Modifier.height(12.dp)); Text("Выборы влияют на здоровье, свет, нож, доверие Барсика и время до приезда Ильи.", color = ink, fontSize = 13.sp)
-            } }, confirmButton = { TextButton(onClick = { game = GameState(); history = emptyList(); showMenu = false }) { Text("Сначала", color = red) } }, dismissButton = { TextButton(onClick = { showMenu = false }) { Text("Продолжить", color = ink) } })
+            if (showMenu) AlertDialog(
+                onDismissRequest = { showMenu = false }, containerColor = Color(0xFFEEEEEE),
+                title = { Text("Пауза", color = Color(0xFF333333)) },
+                text = { Text("Показатели: здоровье ${game.health}/3, фонарик ${game.light}, нож ${if (game.knife) "есть" else "нет"}, доверие Барсика ${game.trust}/3, время ${game.time}/5.", color = Color(0xFF444444)) },
+                confirmButton = { TextButton(onClick = { game = GameState(); history = emptyList(); showMenu = false }) { Text("Сначала") } },
+                dismissButton = { TextButton(onClick = { showMenu = false }) { Text("Продолжить") } }
+            )
         }
     }
 }
-
-@Composable private fun StatusBar(game: GameState) {
-    Surface(color = Color(0xFF222122), shape = RoundedCornerShape(8.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Stat("ЗДОРОВЬЕ", "${game.health}/3")
-            Stat("ФОНАРИК", "${game.light}")
-            Stat("НОЖ", if (game.knife) "ЕСТЬ" else "—")
-            Stat("БАРСИК", "${game.trust}/3")
-            Stat("ВРЕМЯ", "${game.time}/5")
-        }
-    }
-}
-@Composable private fun Stat(label: String, value: String) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(label, color = muted, fontSize = 8.sp, letterSpacing = .5.sp); Text(value, color = ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) } }
