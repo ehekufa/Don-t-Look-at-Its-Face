@@ -95,7 +95,8 @@ private val red = Color(0xFFBB6C62)
         else -> R.drawable.scene_yard
     }
     val canvas = Color(0xFFFFFFFF)
-    val dialogue = Color(0xFF555555)
+    // Semi-transparent charcoal like the reference: keep the background art visible beneath the dialogue.
+    val dialogue = Color(0xCC555555)
     val nameplate = Color(0xFF777777)
     MaterialTheme(colorScheme = lightColorScheme(primary = nameplate, background = canvas, surface = dialogue)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(canvas)) {
