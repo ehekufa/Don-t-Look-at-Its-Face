@@ -82,8 +82,7 @@ private val red = Color(0xFFBB6C62)
 @Composable private fun NovelApp() {
     var game by remember { mutableStateOf(GameState()) }
     var showMenu by remember { mutableStateOf(false) }
-    var showHistory by remember { mutableStateOf(false) }
-    var history by remember { mutableStateOf(listOf<String>()) }
+    var showStats by remember { mutableStateOf(false) }
     val current = scene(game)
     val ending = game.scene in setOf("ritual", "escape", "ilya_hurt", "shadow", "cat", "secret") || game.health <= 0
     val backgroundRes = when (game.scene) {
@@ -121,18 +120,13 @@ private val red = Color(0xFFBB6C62)
                                 Text(current.title.uppercase(), color = Color.White.copy(alpha = .62f), fontSize = 10.sp, letterSpacing = 1.sp)
                                 Spacer(Modifier.height(5.dp))
                                 Text(current.text, color = Color.White, fontSize = if (wide) 14.sp else 13.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic)
-                                if (showHistory && history.isNotEmpty()) {
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(history.takeLast(3).joinToString("\n\n"), color = Color.White.copy(alpha = .72f), fontSize = 11.sp, lineHeight = 16.sp)
-                                }
                                 if (current.choices.size > 1 || !ending) {
                                     Spacer(Modifier.height(9.dp))
                                     current.choices.forEachIndexed { i, choice ->
                                         Surface(
                                             onClick = {
-                                                if (choice.result == "restart") { game = GameState(); history = emptyList() }
+                                                if (choice.result == "restart") game = GameState()
                                                 else {
-                                                    history = history + "${current.speaker}: ${current.text}"
                                                     val next = when (game.scene) {
                                                         "start" -> if (i == 0) game.copy(scene = "kitchen", calledIlya = true) else game.copy(scene = "hall", health = game.health - 1)
                                                         "hall" -> game.copy(scene = "kitchen")
@@ -177,18 +171,34 @@ private val red = Color(0xFFBB6C62)
                         }
                     }
                     if (!ending) {
-                        Row(Modifier.fillMaxWidth().padding(top = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("♥ ${game.health}   ◉ ${game.light}   ${if (game.knife) "✦" else "—"}   🐈 ${game.trust}   ◷ ${game.time}", color = Color(0xFF888888), fontSize = 10.sp)
-                            TextButton(onClick = { showHistory = !showHistory }, contentPadding = PaddingValues(0.dp)) { Text(if (showHistory) "Скрыть историю" else "История", color = Color(0xFF777777), fontSize = 10.sp) }
+                        TextButton(onClick = { showStats = true }, modifier = Modifier.align(Alignment.End), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 3.dp)) {
+                            Text("◉  Показатели", color = Color.White.copy(alpha = .88f), fontSize = 11.sp)
                         }
                     }
                 }
             }
+            if (showStats) AlertDialog(
+                onDismissRequest = { showStats = false },
+                containerColor = Color(0xFFEEEEEE),
+                title = { Text("Показатели Кристины", color = Color(0xFF333333)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StatRow("Здоровье", "${"♥".repeat(game.health.coerceAtLeast(0))}${"♡".repeat((3 - game.health).coerceAtLeast(0))}  ${game.health}/3")
+                        StatRow("Фонарик", "${game.light} / 3 заряда")
+                        StatRow("Нож", if (game.knife) "С собой" else "Нет")
+                        StatRow("Доверие Барсика", "${game.trust} / 3")
+                        StatRow("Время до приезда Ильи", "${game.time} / 5")
+                        Spacer(Modifier.height(2.dp))
+                        Text("Свет и нож нужны для ритуала. Барсик поможет, если доверие не потеряно.", color = Color(0xFF666666), fontSize = 12.sp, lineHeight = 17.sp)
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showStats = false }) { Text("Закрыть") } }
+            )
             if (showMenu) AlertDialog(
                 onDismissRequest = { showMenu = false }, containerColor = Color(0xFFEEEEEE),
                 title = { Text("Пауза", color = Color(0xFF333333)) },
                 text = { Text("Показатели: здоровье ${game.health}/3, фонарик ${game.light}, нож ${if (game.knife) "есть" else "нет"}, доверие Барсика ${game.trust}/3, время ${game.time}/5.", color = Color(0xFF444444)) },
-                confirmButton = { TextButton(onClick = { game = GameState(); history = emptyList(); showMenu = false }) { Text("Сначала") } },
+                confirmButton = { TextButton(onClick = { game = GameState(); showMenu = false }) { Text("Сначала") } },
                 dismissButton = { TextButton(onClick = { showMenu = false }) { Text("Продолжить") } }
             )
         }
