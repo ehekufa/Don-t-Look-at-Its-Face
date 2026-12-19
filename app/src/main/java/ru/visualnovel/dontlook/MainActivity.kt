@@ -3,204 +3,145 @@ package ru.visualnovel.dontlook
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.foundation.Image
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent { NovelApp() } }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { BabyNovelApp() }
+    }
 }
 
-private data class GameState(
-    val scene: String = "start", val health: Int = 3, val light: Int = 3,
-    val knife: Boolean = false, val trust: Int = 3, val time: Int = 5,
-    val calledIlya: Boolean = false, val batteries: Boolean = false, val catInYard: Boolean = true
+private data class BabyState(
+    val scene: String = "start",
+    val health: Int = 3,
+    val fear: Int = 1,
+    val beaconActive: Boolean = false,
+    val tabletBroken: Boolean = false,
+    val policeCalled: Boolean = false,
+    val evidence: Int = 0,
+    val route: String = ""
 )
-private data class Choice(val label: String, val result: String, val effect: String = "")
-private data class Scene(val chapter: String, val title: String, val speaker: String, val text: String, val choices: List<Choice>, val mood: Int = 0)
-private fun c(label: String, result: String, effect: String = "") = Choice(label, result, effect)
+private data class Option(val label: String, val target: String)
+private data class StoryScene(val chapter: String, val title: String, val speaker: String, val text: String, val options: List<Option>)
+private fun o(label: String, target: String) = Option(label, target)
 
-private fun scene(s: GameState): Scene {
-    val ritualPossible = s.light > 0 && s.knife
-    if (s.health <= 0) return Scene("КОНЦОВКА · ОБМОРОК", "Темнота", "КРИСТИНА", "Силы оставили меня. Последнее, что я услышала, — как Барсик отчаянно мяукнул в коридоре. Когда Илья добрался до дома, дверь была распахнута. Дом снова замолчал.", listOf(c("Начать сначала", "restart")), 3)
-    if (s.time <= 0 && s.scene == "yard") return Scene("КОНЦОВКА · ТЕНЬ", "Выход закрыт", "КРИСТИНА", "Я слишком долго медлила. Слендермен уже стоял у ворот. Тень накрыла двор, и мой голос растворился в ночи. Илья опоздал.", listOf(c("Начать сначала", "restart")), 3)
-    return when (s.scene) {
-        "start" -> Scene("ПРОЛОГ · 03:00", "Кот знает больше", "КРИСТИНА", "Я проснулась от шипения Барсика. Кот стоял у двери спальни, шерсть дыбом. В коридоре мигал свет, а на стене вытягивалась слишком длинная тень. Я нащупала телефон.", listOf(c("Позвонить Илье", "kitchen", "Илья приедет через двадцать минут"), c("Выйти в коридор и проверить дом", "hall", "Здоровье −1")))
-        "hall" -> Scene("ПРОЛОГ · КОРИДОР", "Не смотри", "КРИСТИНА", "В конце коридора стоял высокий силуэт. Я не подняла взгляд к его лицу — только отступила. Тень исчезла. Барсик мяукнул и потянул меня на кухню.", listOf(c("Идти за Барсиком", "kitchen", "Здоровье −1")), 1)
-        "kitchen" -> Scene("ГЛАВА 1 · КУХНЯ", "Свет и железо", "КРИСТИНА", "В углу кухни стоял Слендермен. Он не двигался. На столе лежал фонарик, рядом — кухонный нож. Барсик замер и зашипел. Нельзя смотреть ему в лицо.", listOf(c("Включить свет и забрать фонарик с ножом", "living", "Всё найдено · кот спокоен"), c("В темноте схватить нож", "living", "Здоровье −1 · заряд фонарика −1"), c("Крикнуть на Барсика, чтобы отвлёк его", "living", "Кот потеряет доверие")), 2)
-        "living" -> Scene("ГЛАВА 2 · ГОСТИНАЯ", "Помехи", "ИЛЬЯ · ПО ТЕЛЕФОНУ", "— Не смотри ему в лицо. Свет отпугивает, железо причиняет боль. Я уже еду.\n\nТелевизор включился сам. В помехах медленно проступила высокая фигура.", listOf(c("Посветить фонариком в телевизор", "mirror", "Заряд −1"), c("Пройти мимо, не обращая внимания", "mirror", "Здоровье −1"), c("Позвать Барсика и идти за ним", "mirror", "Время −1 · безопасный путь")), 2)
-        "mirror" -> Scene("ГЛАВА 2 · КОРИДОР", "Отражение", "КРИСТИНА", "В зеркале за моей спиной стоял Слендермен. В настоящем коридоре никого не было. Я отвела взгляд и сжала нож. Стекло тихо звякнуло, будто кто-то провёл по нему ногтем.", listOf(c("Разбить зеркало ножом", "basement", "Шум · время −1"), c("Закрыть зеркало тканью", "basement", "Он приближается · время −1"), c("Не смотреть и быстро пройти", "basement", "Здоровье −1")), 1)
-        "basement" -> Scene("ГЛАВА 3 · ПОДВАЛ", "Последний шанс", "ИЛЬЯ · ПО ТЕЛЕФОНУ", "— Я почти у ворот. В подвале могут быть батарейки, но там он сильнее. Решай сама.\n\nИз темноты тянет сыростью. Барсик нервно переминается у лестницы.", listOf(c("Спуститься за батарейками", "basement_encounter", "Риск · возможен дополнительный заряд"), c("Не задерживаться и бежать во двор", "yard", "Илья уже ждёт у машины")))
-        "basement_encounter" -> Scene("ГЛАВА 3 · ПОДВАЛ", "За полками", "КРИСТИНА", "Между полками возник Слендермен. Барсик метнулся наверх. На нижней полке блеснул пакет батареек. До него — несколько шагов.", listOf(c("Бежать наверх", "yard", "Без батареек · Барсик наверху"), c("Посветить и крикнуть", "yard", "Фонарик разрядится · Барсик наверху"), c("Бросить нож в тень", "yard", "Нож потерян · Барсик наверху")), 3)
-        "yard" -> {
-            val choices = mutableListOf<Choice>()
-            if (s.light > 0 && s.knife && s.trust >= 3 && !s.batteries) choices += c("Провести ритуал вместе с Ильёй", "secret", "Секретный путь")
-            if (ritualPossible) {
-                choices += c("Провести ритуал: трижды посветить и воткнуть нож в землю", "ritual", "Нужны фонарик и нож")
-                choices += c("Сесть в машину и таранить ворота", "escape", "Побег")
-            } else if (s.light == 0 && s.knife) {
-                choices += c("Бежать к Илье", "ilya_hurt", "Илья может пострадать")
-                choices += c("Бросить нож в Слендермена и бежать", "shadow", "Нож будет потерян")
-            } else if (s.light == 0 && !s.knife) {
-                choices += c("Позвать Барсика", if (s.trust > 0) "cat" else "shadow", "Помощь зависит от доверия кота")
-                choices += c("Сдаться", "shadow", "Плохая концовка")
-            } else {
-                choices += c("Бежать к Илье", "ilya_hurt", "Последняя надежда")
-                choices += c("Позвать Барсика", if (s.trust > 0) "cat" else "shadow", "Помощь зависит от доверия кота")
-            }
-            Scene("ГЛАВА 4 · ДВОР", "У ворот", "КРИСТИНА", "Машина стоит у ворот. Илья сигналит из своей машины. Перед закрытым выездом возвышается Слендермен. Барсик ${if (s.catInYard) "прижался к моим ногам" else "где-то остался в доме"}.\n\n${if (s.light > 0) "Фонарик ещё светит: ${s.light} заряд(а)." else "Фонарик погас."} ${if (s.knife) "Нож у меня." else "Ножа больше нет."}", choices, 3)
-        }
-        "ritual" -> Scene("ХОРОШАЯ КОНЦОВКА · РИТУАЛ", "Я тебя не вижу", "КРИСТИНА", "Трижды я направила свет в сторону сущности. «Я тебя не вижу». Нож вошёл в землю. Слендермен вздрогнул и растворился в темноте.\n\nИлья вышел из машины. Барсик мурлыкал у меня на руках. Дом снова выглядел обычным.", listOf(c("Начать сначала", "restart")), 0)
-        "escape" -> Scene("НЕЙТРАЛЬНАЯ КОНЦОВКА · ПОБЕГ", "Дорога прочь", "КРИСТИНА", "Я прыгнула в машину и вдавила педаль газа. Барсик бросился на тень, и мы проскочили ворота. Илья ехал следом.\n\nМы живы. Но этот дом теперь принадлежит ему.", listOf(c("Начать сначала", "restart")), 0)
-        "ilya_hurt" -> Scene("ПЛОХАЯ КОНЦОВКА · ИЛЬЯ РАНЕН", "На одну секунду позже", "КРИСТИНА", "Я бросилась к Илье. Он встретил меня с фонарём, но Слендермен успел ударить его. Мы спаслись, однако Илья оказался в больнице. Я не могу перестать думать, что могла сделать иначе.", listOf(c("Начать сначала", "restart")), 0)
-        "shadow" -> Scene("ПЛОХАЯ КОНЦОВКА · ТЕНЬ", "Дом забрал своё", "КРИСТИНА", "Я попыталась бежать, но Слендермен схватил меня. Барсик оцарапал его и вырвался наружу. Когда Илья приехал, он увидел только открытую дверь.\n\nВ коридоре появилась новая тень.", listOf(c("Начать сначала", "restart")), 0)
-        "cat" -> Scene("ШУТЛИВАЯ КОНЦОВКА · БАРСИК", "Древний защитник", "ИЛЬЯ", "Барсик шагнул вперёд и грозно мяукнул. Слендермен исчез. Илья достал из машины медаль и повесил её коту на ошейник.\n\nПотом мы пили чай на кухне. Барсик получил добавку.", listOf(c("Начать сначала", "restart")), 0)
-        "secret" -> Scene("СЕКРЕТНАЯ КОНЦОВКА · ЧАСТОТА ИЛЬИ", "Я же говорил", "ИЛЬЯ", "Илья подключил ноутбук и включил запись странной частоты. Слендермен задрожал и растворился. Барсик получил медаль «За спасение хозяйки».\n\n— Я же говорил, что разбираюсь в сущностях, — сказал Илья. Потом мы пили чай.", listOf(c("Начать сначала", "restart")), 0)
-        else -> scene(GameState())
-    }
+private fun story(s: BabyState): StoryScene = when (s.scene) {
+    "start" -> StoryScene("ПРОЛОГ · ВЕЧЕР СВАДЬБЫ", "Деточка, ты где?", "АНЯ", "Мне восемнадцать. На комоде ещё стоят свадебные цветы, а на фотографии мы с мужем улыбаемся так, будто впереди только счастье.\n\nЯ ищу ключи и случайно замечаю в кармане его чёрного пиджака металлический ствол. За спиной тихо щёлкает дверь.", listOf(o("Сделать вид, что ничего не заметила", "pretend"), o("Спросить, зачем ему оружие", "confront")))
+    "pretend" -> StoryScene("КВАРТИРА · ПЕРВЫЕ СЕКУНДЫ", "Улыбка не доходит до глаз", "АНЯ", "— Деточка, ты где? — ласково зовёт он из комнаты. Я отступаю к прихожей. Его голос звучит почти обычно, и от этого становится ещё страшнее.", listOf(o("Рвануть к окну", "window"), o("Открыть дверь и бежать на лестницу", "corridor")))
+    "confront" -> StoryScene("КВАРТИРА · ПЕРВЫЕ СЕКУНДЫ", "Он понял", "МУЖ", "Он посмотрел на мою руку у кармана пиджака. Улыбка исчезла. Хлопок оглушил меня — пуля ударила в дверной замок, и входная дверь распахнулась.", listOf(o("Бежать к окну", "window"), o("Выскочить в подъезд", "corridor")))
+    "window" -> StoryScene("ПОГОНЯ · ОКНО", "Слишком высоко", "АНЯ", "За окном узкий козырёк и несколько этажей до земли. Позади раздаётся спокойный шаг, потом выстрел вверх: штукатурка сыплется на пол.\n\nЯ могу рискнуть высотой или уйти через лестницу.", listOf(o("Перелезть на пожарную лестницу", "window_escape"), o("Отступить к входной двери", "corridor")))
+    "window_escape" -> StoryScene("ПОГОНЯ · ПОЖАРНАЯ ЛЕСТНИЦА", "Холодный воздух", "АНЯ", "Я неловко соскальзываю на металлическую лестницу и больно ударяюсь о перила. Но остаюсь на ногах. Снизу видна дверь во двор, сверху — путь обратно к подъезду.", listOf(o("Спуститься во двор и обогнуть дом", "chip"), o("Вернуться на лестничную площадку", "corridor")))
+    "corridor" -> StoryScene("ПОГОНЯ · ПОДЪЕЗД", "За каждой дверью — тишина", "АНЯ", "Я вылетаю в подъезд. Он идёт следом, не торопясь, и стреляет в потолок. Лампочка мигает.\n\n— Деточка, ты где? — его голос мягкий, будто мы играем в прятки.", listOf(o("Стучать в соседние квартиры", "neighbors"), o("Бежать вниз по лестнице", "chip")))
+    "neighbors" -> StoryScene("ПОГОНЯ · СОСЕДИ", "Кто-нибудь, откройте", "АНЯ", "За одной дверью слышны шаги. За другой — ни звука. У меня есть пара секунд, пока он далеко.", listOf(o("Громко попросить вызвать полицию", "neighbor_help"), o("Не задерживаться и бежать вниз", "chip")))
+    "neighbor_help" -> StoryScene("ПОГОНЯ · СОСЕДИ", "Дверь приоткрылась", "СОСЕДКА", "— Заходи, быстро! — соседка впускает меня и уже набирает номер полиции. Сверху раздаётся выстрел в потолок. Она слышала всё.", listOf(o("Спрятаться и дождаться полицейских", "police"), o("Выбежать через чёрный ход", "chip")))
+    "chip" -> StoryScene("ПОГОНЯ · ЛЕСТНИЦА", "Маленький шрам", "АНЯ", "Он догоняет меня на лестнице. Резкая боль пронзает руку. Под кожей остаётся маленький металлический маячок.\n\nПланшет в его руке загорается. Он может видеть, где я, и коротко включать разряд. Я прижимаю рану и бегу дальше.", listOf(o("Спрятаться в нише у труб", "hide"), o("Продолжать бежать, несмотря на боль", "plumber")))
+    "hide" -> StoryScene("ПОГОНЯ · НИША У ТРУБ", "Не дышать", "АНЯ", "Я замираю за трубами. Планшет пищит где-то совсем рядом. Разряд короткий, но пальцы немеют. Надо выбраться, пока он смотрит на экран.", listOf(o("Выскочить и бежать вниз", "plumber"), o("Позвать на помощь сантехника наверху", "plumber")))
+    "plumber" -> StoryScene("ПЕРЕЛОМНЫЙ МОМЕНТ · 5-Й ЭТАЖ", "Миша и газовый ключ", "МИША · САНТЕХНИК", "Сверху грохочет металл. Тяжёлый газовый ключ вылетает из рук сантехника Миши и летит вниз — прямо в планшет преследователя. Экран разлетается. Сигнал и кнопка разряда гаснут.\n\n— Мужик, ты там живой? Я ключ уронил! — кричит Миша с пятого этажа.", listOf(o("Убежать, пока он отвлёкся", "escape"), o("Крикнуть Мише, чтобы вызвал полицию", "police")))
+    "escape" -> StoryScene("ПОБЕГ · ДВОР", "Свободна?", "АНЯ", "Я выбегаю на улицу. Планшет разбит, чип молчит, а позади слышны ругань и голос Миши, который уже звонит кому-то.\n\nЯ могу уйти сейчас — или остаться и дать показания.", listOf(o("Скрыться у подруги и всё рассказать позже", "false_happy"), o("Вернуться и дождаться полиции", "police")))
+    "police" -> StoryScene("ПОЛИЦИЯ · НОЧЬ", "Он в участке", "АНЯ", "Полиция приезжает. Соседка и Миша подтверждают, что слышали угрозы и выстрелы. Мужа забирают. Я наконец могу сесть и перевести дыхание.\n\nПланшет разбит — главная улика потеряна. Под кожей всё ещё маленький шрам.", listOf(o("Дать показания и попробовать начать заново", "false_happy")))
+    "false_happy" -> StoryScene("ЛОЖНЫЙ ХЭППИ-ЭНД", "Дело закрыто?", "АНЯ", "Я меняю город. Мне говорят, что всё под контролем: он задержан, потом его отпускают под обещание не приближаться. Адвокат называет маячок выдумкой — планшет разбит, доказательств мало.\n\nЯ стараюсь поверить, что это конец.", listOf(o("Проходит время…", "final")))
+    "final" -> StoryScene("ФИНАЛ ПЕРВОЙ ЧАСТИ", "Он думал иначе", "АНЯ · ДЕСЯТЬ ЛЕТ СПУСТЯ", "Мне двадцать восемь. Я смотрю на крошечный шрам на руке. Он вдруг начинает покалывать.\n\nВ другом городе мужчина в чёрном пиджаке достаёт из ящика старый передатчик и улыбается.\n\n«Она думала, что всё закончилось. Он думал иначе. Продолжение — через 10 лет».", listOf(o("Начать историю заново", "restart")))
+    else -> story(s.copy(scene = "start"))
 }
 
-private val ink = Color(0xFFEDE8E2)
-private val muted = Color(0xFFAAA39F)
-private val red = Color(0xFFBB6C62)
-
-@Composable private fun NovelApp() {
-    var game by remember { mutableStateOf(GameState()) }
-    var showMenu by remember { mutableStateOf(false) }
+@Composable private fun BabyNovelApp() {
+    var game by remember { mutableStateOf(BabyState()) }
     var showStats by remember { mutableStateOf(false) }
-    val current = scene(game)
-    val ending = game.scene in setOf("ritual", "escape", "ilya_hurt", "shadow", "cat", "secret") || game.health <= 0
-    val backgroundRes = when (game.scene) {
-        "start", "hall" -> R.drawable.scene_bedroom
-        "kitchen" -> R.drawable.scene_kitchen
-        "living" -> R.drawable.scene_livingroom
-        "mirror" -> R.drawable.scene_hallway
-        "basement", "basement_encounter" -> R.drawable.scene_basement
-        else -> R.drawable.scene_yard
+    var showMenu by remember { mutableStateOf(false) }
+    val current = story(game)
+    val ending = game.scene == "final"
+    val background = when (game.scene) {
+        "start", "pretend", "confront" -> R.drawable.baby_apartment
+        "window", "window_escape", "corridor", "neighbors", "neighbor_help", "chip", "hide" -> R.drawable.baby_corridor
+        "plumber" -> R.drawable.baby_stairwell
+        "escape" -> R.drawable.baby_neighbor
+        "police", "false_happy" -> R.drawable.baby_police
+        "final" -> R.drawable.baby_final
+        else -> R.drawable.baby_apartment
     }
-    val canvas = Color(0xFFFFFFFF)
-    // Semi-transparent charcoal like the reference: keep the background art visible beneath the dialogue.
-    val dialogue = Color(0xCC555555)
-    val nameplate = Color(0xFF777777)
-    MaterialTheme(colorScheme = lightColorScheme(primary = nameplate, background = canvas, surface = dialogue)) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(canvas)) {
+    val ink = Color(0xFFFFFFFF)
+    val dialogue = Color(0xCC45464A)
+    val nameplate = Color(0xFF77777B)
+    MaterialTheme(colorScheme = lightColorScheme(primary = nameplate, background = Color.White, surface = dialogue)) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(Color.White)) {
             val wide = maxWidth > 700.dp
-            // Recreates the supplied reference: an empty white stage and a compact dialogue box anchored at the bottom.
-            Box(Modifier.fillMaxSize().background(canvas)) {
-                Image(painter = painterResource(backgroundRes), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x08000000), Color.Transparent, Color(0x22000000)))))
-                Text(current.chapter, Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 16.dp), color = Color(0xFF999999), fontSize = 10.sp, letterSpacing = 1.5.sp)
-                TextButton(onClick = { showMenu = true }, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                    Text("•••", color = Color(0xFF777777), fontSize = 18.sp)
-                }
-                Column(
-                    Modifier.align(Alignment.BottomCenter)
-                        .fillMaxWidth(if (wide) 0.52f else 0.94f)
-                        .widthIn(max = 560.dp)
-                        .padding(bottom = if (wide) 18.dp else 12.dp)
-                ) {
+            Box(Modifier.fillMaxSize()) {
+                Image(painterResource(background), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x18000000), Color.Transparent, Color(0x35000000)))))
+                Text(current.chapter, Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 16.dp), color = Color.White.copy(alpha = .76f), fontSize = 10.sp, letterSpacing = 1.6.sp)
+                TextButton(onClick = { showMenu = true }, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) { Text("•••", color = Color.White, fontSize = 18.sp) }
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(if (wide) .62f else .95f).widthIn(max = 740.dp).padding(bottom = if (wide) 16.dp else 10.dp)) {
                     Box {
-                        Surface(color = dialogue, shape = RoundedCornerShape(6.dp), modifier = Modifier.fillMaxWidth().padding(top = 18.dp)) {
-                            Column(Modifier.fillMaxWidth().padding(start = 10.dp, end = 12.dp, top = 16.dp, bottom = 12.dp)) {
-                                Text(current.title.uppercase(), color = Color.White.copy(alpha = .62f), fontSize = 10.sp, letterSpacing = 1.sp)
+                        Surface(color = dialogue, shape = RoundedCornerShape(7.dp), modifier = Modifier.fillMaxWidth().padding(top = 18.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 17.dp, bottom = 10.dp)) {
+                                Text(current.title.uppercase(), color = ink.copy(alpha = .7f), fontSize = 10.sp, letterSpacing = 1.1.sp)
                                 Spacer(Modifier.height(5.dp))
-                                Text(current.text, color = Color.White, fontSize = if (wide) 14.sp else 13.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic)
-                                if (current.choices.size > 1 || !ending) {
-                                    Spacer(Modifier.height(9.dp))
-                                    current.choices.forEachIndexed { i, choice ->
-                                        Surface(
-                                            onClick = {
-                                                if (choice.result == "restart") game = GameState()
-                                                else {
-                                                    val next = when (game.scene) {
-                                                        "start" -> if (i == 0) game.copy(scene = "kitchen", calledIlya = true) else game.copy(scene = "hall", health = game.health - 1)
-                                                        "hall" -> game.copy(scene = "kitchen")
-                                                        "kitchen" -> when (i) {
-                                                            0 -> game.copy(scene = "living", knife = true)
-                                                            1 -> game.copy(scene = "living", knife = true, health = game.health - 1, light = (game.light - 1).coerceAtLeast(0))
-                                                            else -> game.copy(scene = "living", knife = true, trust = (game.trust - 1).coerceAtLeast(0))
-                                                        }
-                                                        "living" -> when (i) {
-                                                            0 -> game.copy(scene = "mirror", light = (game.light - 1).coerceAtLeast(0))
-                                                            1 -> game.copy(scene = "mirror", health = game.health - 1)
-                                                            else -> game.copy(scene = "mirror", time = (game.time - 1).coerceAtLeast(0))
-                                                        }
-                                                        "mirror" -> when (i) {
-                                                            0, 1 -> game.copy(scene = "basement", time = (game.time - 1).coerceAtLeast(0))
-                                                            else -> game.copy(scene = "basement", health = game.health - 1)
-                                                        }
-                                                        "basement" -> if (i == 0) game.copy(scene = "basement_encounter") else game.copy(scene = "yard")
-                                                        "basement_encounter" -> when (i) {
-                                                            0 -> game.copy(scene = "yard", catInYard = false)
-                                                            1 -> game.copy(scene = "yard", light = 0, catInYard = false)
-                                                            else -> game.copy(scene = "yard", knife = false, catInYard = false)
-                                                        }
-                                                        "yard" -> game.copy(scene = choice.result)
-                                                        else -> game.copy(scene = choice.result)
-                                                    }
-                                                    game = next
-                                                }
-                                            },
-                                            color = if (i == 0) Color(0xFF696969) else Color(0xFF606060),
-                                            shape = RoundedCornerShape(4.dp),
-                                            modifier = Modifier.fillMaxWidth().padding(bottom = 5.dp)
-                                        ) {
-                                            Text(choice.label, Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                Text(current.text, color = ink, fontSize = if (wide) 15.sp else 13.sp, lineHeight = if (wide) 22.sp else 19.sp, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic)
+                                Spacer(Modifier.height(9.dp))
+                                current.options.forEachIndexed { index, option ->
+                                    Surface(onClick = {
+                                        if (option.target == "restart") game = BabyState()
+                                        else {
+                                            val next = when (option.target) {
+                                                "window" -> game.copy(scene = "window", route = "window")
+                                                "corridor" -> game.copy(scene = "corridor", route = "stairs")
+                                                "window_escape" -> game.copy(scene = "window_escape", health = (game.health - 1).coerceAtLeast(0))
+                                                "chip" -> game.copy(scene = "chip", beaconActive = true, health = (game.health - if (game.scene == "window_escape") 0 else 1).coerceAtLeast(0))
+                                                "neighbors" -> game.copy(scene = "neighbors")
+                                                "neighbor_help" -> game.copy(scene = "neighbor_help", policeCalled = true, evidence = game.evidence + 1)
+                                                "hide" -> game.copy(scene = "hide", fear = (game.fear + 1).coerceAtMost(3))
+                                                "plumber" -> game.copy(scene = "plumber")
+                                                "escape" -> game.copy(scene = "escape", tabletBroken = true, beaconActive = false)
+                                                "police" -> game.copy(scene = "police", tabletBroken = true, beaconActive = false, policeCalled = true, evidence = game.evidence + 1)
+                                                "false_happy" -> game.copy(scene = "false_happy", tabletBroken = true, beaconActive = false)
+                                                "final" -> game.copy(scene = "final")
+                                                else -> game.copy(scene = option.target)
+                                            }
+                                            game = next
                                         }
+                                    }, color = if (index == 0) Color(0xFF707176) else Color(0xFF626368), shape = RoundedCornerShape(5.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+                                        Text(option.label, Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 10.dp), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
                         }
                         Surface(color = nameplate, shape = RoundedCornerShape(6.dp), modifier = Modifier.padding(start = 16.dp)) {
-                            Text(current.speaker, Modifier.padding(horizontal = 15.dp, vertical = 8.dp), color = Color.White, fontSize = 13.sp, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Bold, letterSpacing = .5.sp)
+                            Text(current.speaker, Modifier.padding(horizontal = 15.dp, vertical = 8.dp), color = Color.White, fontSize = 13.sp, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Bold)
                         }
                     }
-                    if (!ending) {
-                        TextButton(onClick = { showStats = true }, modifier = Modifier.align(Alignment.End), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 3.dp)) {
-                            Text("◉  Показатели", color = Color.White.copy(alpha = .88f), fontSize = 11.sp)
-                        }
+                    if (!ending) TextButton(onClick = { showStats = true }, modifier = Modifier.align(Alignment.End), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) {
+                        Text("◉  Состояние", color = Color.White.copy(alpha = .9f), fontSize = 11.sp)
                     }
                 }
             }
-            if (showStats) AlertDialog(
-                onDismissRequest = { showStats = false },
-                containerColor = Color(0xFFEEEEEE),
-                title = { Text("Показатели Кристины", color = Color(0xFF333333)) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StatRow("Здоровье", "${"♥".repeat(game.health.coerceAtLeast(0))}${"♡".repeat((3 - game.health).coerceAtLeast(0))}  ${game.health}/3")
-                        StatRow("Фонарик", "${game.light} / 3 заряда")
-                        StatRow("Нож", if (game.knife) "С собой" else "Нет")
-                        StatRow("Доверие Барсика", "${game.trust} / 3")
-                        StatRow("Время до приезда Ильи", "${game.time} / 5")
-                        Spacer(Modifier.height(2.dp))
-                        Text("Свет и нож нужны для ритуала. Барсик поможет, если доверие не потеряно.", color = Color(0xFF666666), fontSize = 12.sp, lineHeight = 17.sp)
-                    }
-                },
-                confirmButton = { TextButton(onClick = { showStats = false }) { Text("Закрыть") } }
-            )
-            if (showMenu) AlertDialog(
-                onDismissRequest = { showMenu = false }, containerColor = Color(0xFFEEEEEE),
-                title = { Text("Пауза", color = Color(0xFF333333)) },
-                text = { Text("Показатели: здоровье ${game.health}/3, фонарик ${game.light}, нож ${if (game.knife) "есть" else "нет"}, доверие Барсика ${game.trust}/3, время ${game.time}/5.", color = Color(0xFF444444)) },
-                confirmButton = { TextButton(onClick = { game = GameState(); showMenu = false }) { Text("Сначала") } },
-                dismissButton = { TextButton(onClick = { showMenu = false }) { Text("Продолжить") } }
-            )
+            if (showStats) AlertDialog(onDismissRequest = { showStats = false }, containerColor = Color(0xFFF0F0F0), title = { Text("Состояние Ани", color = Color(0xFF303036)) }, text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatRow("Здоровье", "${"♥".repeat(game.health.coerceIn(0, 3))}${"♡".repeat((3 - game.health).coerceIn(0, 3))}  ${game.health}/3")
+                    StatRow("Тревога", "${game.fear}/3")
+                    StatRow("Маячок", if (game.beaconActive) "Сигнал активен" else if (game.tabletBroken) "Связь потеряна" else "Не установлен")
+                    StatRow("Планшет", if (game.tabletBroken) "Разбит" else "Цел")
+                    StatRow("Полиция", if (game.policeCalled) "Вызвана" else "Не вызвана")
+                    StatRow("Свидетельства", "${game.evidence}")
+                    Text("Осколок планшета не стирает маячок — сигнал может вернуться.", color = Color(0xFF666666), fontSize = 12.sp, lineHeight = 17.sp)
+                }
+            }, confirmButton = { TextButton(onClick = { showStats = false }) { Text("Закрыть") } })
+            if (showMenu) AlertDialog(onDismissRequest = { showMenu = false }, containerColor = Color(0xFFF0F0F0), title = { Text("Пауза", color = Color(0xFF303036)) }, text = { Text("Психологический триллер · «Деточка, ты где?»", color = Color(0xFF55555A)) }, confirmButton = { TextButton(onClick = { game = BabyState(); showMenu = false }) { Text("Сначала") } }, dismissButton = { TextButton(onClick = { showMenu = false }) { Text("Продолжить") } })
         }
     }
 }
